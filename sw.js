@@ -1,7 +1,7 @@
 // Çevrimdışı çalışma + otomatik güncelleme.
 // İnternet varken her zaman sunucudaki güncel dosya kullanılır (ağ önce), yoksa önbellek.
 // Yeni sürümde VERSION'ı artırmak yine iyi olur (eski önbellek temizlenir).
-const VERSION = 'gk-v1.3.0';
+const VERSION = 'gk-v1.4.0';
 const OCR_CACHE = 'gk-ocr-v1';
 const ASSETS = ['./', './css/app.css', './icons/icon.svg', './icons/png/apple-touch-icon-180.png', './icons/png/icon-192.png', './icons/png/icon-512.png', './icons/png/icon-maskable-512.png', './index.html', './js/app.js', './js/backup.js', './js/dates.js', './js/db.js', './js/ics.js', './js/license.js', './js/notifications.js', './js/ocr.js', './js/pdf.js', './js/platform.js', './js/templates.js', './js/theme.js', './js/ui.js', './manifest.webmanifest', './tesseract-0.1.3.tar.gz', './vendor/jszip.min.js', './vendor/pdf-lib.min.js'];
 

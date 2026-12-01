@@ -65,7 +65,9 @@ export function parseDocText(text, { today = new Date() } = {}) {
 
   // Garanti süresi (OCR gürültüsüne toleranslı: "Şaranti Süresi: 3Y1" gibi)
   const unitMonths = (n, u) => (/^a/.test(u) ? n : n * 12);
+  // önce etiketli alan ("Garanti Süresi: 3 Yıl"), cümle içindekiler ("aksesuarlar için garanti süresi 1 yıldır") en son
   let wm = low.match(/aranti\s*s[üu]res[iı]\s*[:;]\s*(\d{1,2})\s*(y|ay)/)
+    || low.match(/(?<!tamir\s)s[üu]res[iı]\s*[:;]\s*(\d{1,2})\s*(y(?![a-zçğıöşü]{3})|ay\b)/)
     || low.match(/(\d{1,2})\s*(y[ıi1]l|ay)\s*(?:süreyle\s*)?garanti/)
     || low.match(/ba[şs]lar\s*ve\s*(\d{1,2})\s*(y[ıi1]l|ay)/);
   let months = wm ? unitMonths(Number(wm[1]), wm[2]) : 0;
@@ -108,22 +110,33 @@ export function parseDocText(text, { today = new Date() } = {}) {
     const n = countWord(low, b);
     if (n > best) { best = n; brand = b; }
   }
-  if (brand) out.brand = brand.toLocaleUpperCase('tr') === brand ? brand : brand;
+  if (brand) out.brand = brand;
 
   // Model
-  const mm = raw.match(/model[iı]?\s*(?:no|kodu|ad[ıi])?\s*[:;]\s*([A-Za-z0-9][A-Za-z0-9\-\/(). ]{1,28})/i);
+  const mm = raw.match(/model[iı]?\s*(?:no|kodu|ad[ıi])?\s*[:;.,]\s*([A-Za-z0-9][A-Za-z0-9\-\/(). ]{1,28})/i);
   if (mm) {
     const toks = mm[1].replace(/\s{2,}.*/, '').trim().split(' ');
     const keep = [];
-    for (const t of toks) { if (t.length < 2 && !/[()]/.test(t)) break; keep.push(t); }
+    for (const t of toks) {
+      const code = /^\(?[A-Z0-9][A-Z0-9\-\/.]*\)?$/.test(t) && /\d/.test(t);
+      if (!code || keep.length >= 2) break;
+      keep.push(t);
+    }
     const v = keep.join(' ').replace(/[.,;:]+$/, '');
     if (/\d/.test(v) && /[a-z]/i.test(v)) out.model = v;
   }
 
   // Ürün türü: önce "Cinsi:" etiketi, sonra sözlük
   let typePhrase = null, category = null;
-  const cm = raw.match(/(?:cinsi|ürün(?:ün)?\s*ad[ıi]|malın\s*ad[ıi])\s*[:;]\s*([^\n:;]{3,40})/i);
-  if (cm && /[a-zçğıöşü]{3}/i.test(cm[1])) typePhrase = cm[1].trim();
+  const cm = raw.match(/(?:cinsi|ürün(?:ün)?\s*ad[ıi]|malın\s*ad[ıi])\s*[:;.,]\s*([^\n:;]{3,60})/i);
+  if (cm) {
+    const words = [];
+    for (const t of cm[1].trim().split(/\s+/)) {
+      if (!/^[A-ZÇĞİÖŞÜ]?[a-zçğıöşü]{2,}[.,]?$/.test(t) || words.length >= 4) break; // büyük harfli çöp/etiket gelince dur
+      words.push(t.replace(/[.,]$/, ''));
+    }
+    if (words.length) typePhrase = words.join(' ');
+  }
   // Kelime sınırlı eşleşmeler ("Telefonu:" gibi etiketler elenir); en uzun/özel anahtar kazanır
   const hits = [];
   for (const [kw, cat] of TYPES) {
@@ -161,10 +174,11 @@ export function parseDocText(text, { today = new Date() } = {}) {
     for (const line of lines) {
       const ll = lower(line);
       const j = ll.indexOf(bl);
-      if (j === -1 || isWordChar(ll[j - 1]) || /@|www|\bcom\b|posta|servis|ltd|a\.ş|san\.|tic\./.test(ll)) continue;
+      if (j === -1 || isWordChar(ll[j - 1]) || /@|www|\bcom\b|posta|servis|ltd|a\.ş|san\.|tic\.|süre|tamir|garanti|iş gün|marka|:/.test(ll)) continue;
       const rest = line.slice(j).replace(/[^A-Za-z0-9ÇĞİÖŞÜçğıöşü\-+/. ]/g, ' ').replace(/\s+/g, ' ').trim();
       const words = rest.split(' ');
-      if (words.length >= 2 && words.length <= 10 && (!brandLine || rest.length > brandLine.length)) brandLine = rest;
+      const codeLike = words.slice(1).some((w) => /[a-z]/i.test(w) && /\d/.test(w)) || hits.some((h) => lower(rest).includes(h.kw));
+      if (words.length >= 2 && words.length <= 10 && codeLike && (!brandLine || rest.length > brandLine.length)) brandLine = rest;
     }
     if (brandLine) brandLine = brandLine.split(' ').map((w, i) => (i === 0 ? out.brand : titleWord(w))).join(' ');
   }
@@ -181,13 +195,30 @@ export function parseDocText(text, { today = new Date() } = {}) {
 }
 
 // ------------------------------------------------------------ görüntü hazırlama
-async function prepareImage(blob) {
-  const bmp = await createImageBitmap(blob);
-  const k = Math.min(1, 2200 / Math.max(bmp.width, bmp.height));
+async function prepareImage(blob, mode = 'norm') {
+  let bmp;
+  try { bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' }); } catch { bmp = await createImageBitmap(blob); }
+  const k = Math.min(2, 2200 / Math.max(bmp.width, bmp.height)); // küçük fotoğraflar büyütülür
   const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d', { willReadFrequently: true });
   x.drawImage(bmp, 0, 0, w, h);
+  if (mode === 'gray') {
+    // 2. yöntem: sade gri ton + kontrast germe (bazı belgelerde daha iyi sonuç verir)
+    const im = x.getImageData(0, 0, w, h), dd = im.data;
+    let lo = 255, hi = 0;
+    const g = new Uint8ClampedArray(w * h);
+    for (let i = 0, p = 0; i < dd.length; i += 4, p++) { const v = 0.299 * dd[i] + 0.587 * dd[i + 1] + 0.114 * dd[i + 2]; g[p] = v; }
+    const hist = new Uint32Array(256); g.forEach((v) => hist[v]++);
+    let acc = 0; const n = g.length;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc > n * 0.02) { lo = v; break; } }
+    acc = 0; for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc > n * 0.02) { hi = v; break; } }
+    const k2 = 255 / Math.max(1, hi - lo);
+    for (let i = 0, p = 0; i < dd.length; i += 4, p++) { const v = (g[p] - lo) * k2; dd[i] = dd[i + 1] = dd[i + 2] = v; dd[i + 3] = 255; }
+    x.putImageData(im, 0, 0);
+    bmp.close?.();
+    return c;
+  }
   // Arka plan tahmini: küçült-büyüt = güçlü bulanıklık (gölge, kağıt rengi, katlama izleri)
   const sw = Math.max(8, Math.round(w / 24)), sh = Math.max(8, Math.round(h / 24));
   const s = document.createElement('canvas'); s.width = sw; s.height = sh;
@@ -260,12 +291,25 @@ export async function readDocuments(blobs, onProgress = () => {}) {
   let text = '';
   for (const [i, blob] of blobs.entries()) {
     if (blobs.length > 1) onProgress(`Belge ${i + 1}/${blobs.length} okunuyor…`);
-    const canvas = await prepareImage(blob);
-    const { data } = await worker.recognize(canvas);
+    const { data } = await worker.recognize(await prepareImage(blob, 'norm'));
     text += '\n' + data.text;
   }
+  let r = parseDocText(text);
+  // Ad veya garanti süresi eksikse ikinci yöntemle tekrar oku, metinleri birleştir
+  if (!r.warrantyMonths || !r.name || !r.purchaseDate) {
+    for (const blob of blobs) {
+      onProgress('İkinci yöntemle okunuyor…');
+      const { data } = await worker.recognize(await prepareImage(blob, 'gray'));
+      text += '\n' + data.text;
+    }
+    // İki okumanın birleşik metni yeniden ayrıştırılır (etiketli alanlar önceliğini korur); eksik kalanı ilk okumadan tamamla
+    const r1 = r;
+    r = parseDocText(text);
+    for (const k of ['name', 'warrantyMonths', 'purchaseDate', 'category', 'store', 'serial']) if (r[k] == null && r1[k] != null) r[k] = r1[k];
+    r.nameCandidates = [...new Set([...(r.nameCandidates || []), ...(r1.nameCandidates || [])])].slice(0, 3);
+  }
   progressCb = null;
-  return { ...parseDocText(text), text };
+  return { ...r, text };
 }
 
 export const ocrSupported = () => typeof createImageBitmap === 'function' && typeof WebAssembly === 'object';

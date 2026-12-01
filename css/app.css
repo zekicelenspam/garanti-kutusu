@@ -259,6 +259,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -.01em; }
 .field.auto > span::after { content: " ✓"; font-weight: 700; color: var(--green); }
 .field.need input { border-color: var(--yellow-bar); background: var(--yellow-bg); }
 .field.need > span::after { content: " ●"; color: var(--yellow-bar); }
+.small-link { align-self: center; font-size: 13.5px; font-weight: 500; }
 .ocr-btn { border-style: dashed !important; color: var(--primary) !important; }
 .contact { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
 .contact summary { font-weight: 600; cursor: pointer; }

@@ -354,6 +354,8 @@ async function openForm(product = null, onSaved = null) {
   ];
   const ocrBtn = h('button', { type: 'button', class: 'btn ghost block ocr-btn', hidden: true }, h('span', { html: icon('scan') }), 'Belgeden bilgileri oku');
   let ocrRan = false;
+  let lastOcrText = '';
+  const ocrTextBtn = h('button', { type: 'button', class: 'link-btn small-link', hidden: true, onclick: () => showOcrText(lastOcrText) }, 'Okunan metni gör');
   async function runOcr() {
     const imgs = images().slice(0, 3);
     if (!imgs.length) return;
@@ -361,6 +363,8 @@ async function openForm(product = null, onSaved = null) {
     await busy(ocrBtn, 'Okuma modülü hazırlanıyor…', async (setLabel) => {
       try {
         const r = await readDocuments(imgs, setLabel);
+        lastOcrText = r.text || '';
+        ocrTextBtn.hidden = !lastOcrText.trim();
         const filled = [];
         const set = (el, v, label) => {
           if (v == null || v === '' || touched.has(el.name)) return;
@@ -408,6 +412,7 @@ async function openForm(product = null, onSaved = null) {
       h('div', { class: 'doc-drop-head' }, h('b', {}, 'Fatura ve garanti belgesi'), h('small', {}, 'Fotoğraf veya PDF')),
       fileList,
       ocrBtn,
+      ocrTextBtn,
       h('div', { class: 'grid2' },
         h('button', { type: 'button', class: 'btn primary soft', onclick: () => camera.click() }, h('span', { html: icon('camera') }), 'Fotoğraf çek'),
         h('button', { type: 'button', class: 'btn ghost', onclick: () => picker.click() }, h('span', { html: icon('image') }), 'Dosya seç'))),
@@ -471,6 +476,18 @@ async function openForm(product = null, onSaved = null) {
   if (!product) setTimeout(() => fName.focus({ preventScroll: true }), 260);
 }
 
+function showOcrText(text) {
+  const ta = h('textarea', { class: 'letter', rows: 18, readonly: true }, text.trim());
+  openSheet({
+    title: 'Okunan metin',
+    variant: 'full',
+    content: h('div', { class: 'form' },
+      h('p', { class: 'muted small' }, 'Belgeden okunan ham metin. Bir alan yanlış veya eksik geldiyse bu metni kopyalayıp geliştiriciye gönderebilirsin.'),
+      ta,
+      h('div', { class: 'sticky-actions' }, h('button', { class: 'btn primary', onclick: async () => { await copyText(ta.value); toast('Metin kopyalandı.'); } }, h('span', { html: icon('copy') }), 'Kopyala'))),
+  });
+}
+
 // ------------------------------------------------------------ menü / yedek
 async function openMenu() {
   const last = await db.getMeta('lastBackup', null);
@@ -508,7 +525,7 @@ async function openMenu() {
       ),
       importInput,
       h('div', { class: 'privacy', html: `${icon('shield')}<p><b>Verilerin yalnızca bu cihazda.</b> Sunucuya hiçbir şey gönderilmez. Telefon değiştirirken veya uygulamayı silmeden önce yedek al.</p>` }),
-      h('p', { class: 'muted small center' }, `Garanti Kutusu · ${isNative() ? 'Uygulama' : 'Web'} sürümü 1.3`),
+      h('p', { class: 'muted small center' }, `Garanti Kutusu · ${isNative() ? 'Uygulama' : 'Web'} sürümü 1.4`),
     ),
   });
 }
