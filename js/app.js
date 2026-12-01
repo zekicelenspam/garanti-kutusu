@@ -508,7 +508,7 @@ async function openMenu() {
       ),
       importInput,
       h('div', { class: 'privacy', html: `${icon('shield')}<p><b>Verilerin yalnızca bu cihazda.</b> Sunucuya hiçbir şey gönderilmez. Telefon değiştirirken veya uygulamayı silmeden önce yedek al.</p>` }),
-      h('p', { class: 'muted small center' }, `Garanti Kutusu · ${isNative() ? 'Uygulama' : 'Web'} sürümü 1.1`),
+      h('p', { class: 'muted small center' }, `Garanti Kutusu · ${isNative() ? 'Uygulama' : 'Web'} sürümü 1.3`),
     ),
   });
 }
@@ -581,7 +581,9 @@ async function start() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 
   if (!isNative() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then((reg) => { reg.update(); document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update(); }); })
+      .catch((e) => console.warn('SW', e));
   }
 }
 

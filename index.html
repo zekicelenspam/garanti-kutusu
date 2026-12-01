@@ -17,6 +17,17 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="css/app.css">
   <script>try{var t=localStorage.getItem('gk-theme');if(t&&t!=='system')document.documentElement.dataset.theme=t}catch(e){}</script>
+  <script>
+    // Güncelleme: yeni sürüm devreye girince bir kez yenile (index.html her zaman sunucudan güncel gelir)
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      var gkReloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (gkReloaded) return; gkReloaded = true;
+        if (!document.querySelector('.sheet')) location.reload();
+      });
+      navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); });
+    }
+  </script>
 </head>
 <body>
   <header class="topbar">
