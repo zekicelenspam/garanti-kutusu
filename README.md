@@ -17,6 +17,7 @@ Sunucu yok: bütün veriler yalnızca cihazdaki tarayıcı veritabanında (Index
 ## Özellikler
 
 - Ürün, mağaza, teslim tarihi, garanti süresi, seri no, not
+- **Belgeden bilgi okuma:** fatura/garanti belgesi fotoğrafından ürün adı, tarih, garanti süresi, mağaza ve seri no tahmini — cihazda (Tesseract.js, Türkçe), hiçbir şey dışarı gönderilmez
 - Fatura/garanti belgesi: fotoğraf veya PDF (fotoğraflar otomatik küçültülür)
 - Kalan süreye göre renkli liste, Aktif / Arşiv sekmeleri, arama
 - Başvuru dosyası: kapak + tüm belgeler tek PDF
@@ -36,6 +37,6 @@ index.html, manifest.webmanifest, sw.js
 css/app.css
 js/   app (ekranlar), db (IndexedDB), dates, ics, pdf, backup, templates,
       notifications + platform (Capacitor hazırlığı), theme, ui, license
-vendor/  pdf-lib, jszip (çevrimdışı yedek kopyalar)
+vendor/  pdf-lib, jszip (çevrimdışı yedek kopyalar), ocr/ (Tesseract.js + Türkçe dil verisi, Apache-2.0)
 icons/   uygulama ve Play Store ikonları
 ```

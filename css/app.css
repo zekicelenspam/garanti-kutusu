@@ -253,6 +253,13 @@ h1, h2, h3 { margin: 0; letter-spacing: -.01em; }
 .doc-drop-head { display: flex; align-items: baseline; justify-content: space-between; }
 .doc-drop-head small { color: var(--muted); font-size: 13px; }
 .hint { font-size: 13px; margin-top: -6px; }
+.chips.wrap { flex-wrap: wrap; margin-top: -6px; }
+.chips.wrap .chip { text-align: left; }
+.field.auto input, .field.auto textarea { border-color: var(--green); background: var(--green-bg); }
+.field.auto > span::after { content: " ✓"; font-weight: 700; color: var(--green); }
+.field.need input { border-color: var(--yellow-bar); background: var(--yellow-bg); }
+.field.need > span::after { content: " ●"; color: var(--yellow-bar); }
+.ocr-btn { border-style: dashed !important; color: var(--primary) !important; }
 .contact { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
 .contact summary { font-weight: 600; cursor: pointer; }
 .contact summary small { font-weight: 400; color: var(--muted); }

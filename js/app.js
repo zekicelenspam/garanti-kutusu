@@ -8,9 +8,10 @@ import { exportBackup, readBackup, applyBackup } from './backup.js';
 import { saveFile, openFile, copyText, shareText, canShareText, isNative, notificationsAvailable, syncReminders, permissionNotAsked } from './platform.js';
 import { onReminderTap } from './notifications.js';
 import { getTheme, setTheme } from './theme.js';
+import { readDocuments, ocrSupported } from './ocr.js';
 import { h, icon, openSheet, closeSheetAsync, confirmDialog, toast, busy, esc, fmtSize } from './ui.js';
 
-const CATEGORIES = ['Telefon', 'Bilgisayar', 'Tablet', 'Televizyon', 'Ses sistemi', 'Beyaz eşya', 'Küçük ev aleti', 'Kamera', 'Oyun konsolu', 'Saat', 'Mobilya', 'Bisiklet', 'Diğer'];
+const CATEGORIES = ['Telefon', 'Bilgisayar', 'Tablet', 'Televizyon', 'Ses sistemi', 'Beyaz eşya', 'Küçük ev aleti', 'Kamera', 'Oyun konsolu', 'Saat', 'Sağlık', 'Mobilya', 'Bisiklet', 'Diğer'];
 const LEVEL_TEXT = { red: 'Son 30 gün', yellow: '6 aydan az', green: 'Güvende', expired: 'Bitti' };
 
 const state = { products: [], tab: 'active', query: '' };
@@ -337,9 +338,66 @@ async function openForm(product = null, onSaved = null) {
         h('div', { class: 'file-meta' }, h('b', {}, f.name), h('small', {}, fmtSize(f.size))),
         h('button', { type: 'button', class: 'icon-btn', 'aria-label': `${f.name} kaldır`, html: icon('close'), onclick: onRemove })));
     }
+    refreshOcr();
   };
 
-  const onPick = async (e) => { added.push(...(await pickToFiles(e))); drawFiles(); };
+  // ---- Belgeden bilgi okuma (cihazda OCR)
+  const touched = new Set();
+  [fName, fCat, fStore, fDate, fMonths, fSerial].forEach((el) => el.addEventListener('input', () => {
+    touched.add(el.name);
+    el.closest('.field')?.classList.remove('auto', 'need');
+  }));
+  const nameChips = h('div', { class: 'chips wrap', hidden: true });
+  const images = () => [
+    ...added.filter((f) => f.type.startsWith('image/')).map((f) => f.blob),
+    ...existingFiles.filter((f) => !removed.has(f.id) && f.type.startsWith('image/')).map((f) => f.blob),
+  ];
+  const ocrBtn = h('button', { type: 'button', class: 'btn ghost block ocr-btn', hidden: true }, h('span', { html: icon('scan') }), 'Belgeden bilgileri oku');
+  let ocrRan = false;
+  async function runOcr() {
+    const imgs = images().slice(0, 3);
+    if (!imgs.length) return;
+    ocrRan = true;
+    await busy(ocrBtn, 'Okuma modülü hazırlanıyor…', async (setLabel) => {
+      try {
+        const r = await readDocuments(imgs, setLabel);
+        const filled = [];
+        const set = (el, v, label) => {
+          if (v == null || v === '' || touched.has(el.name)) return;
+          if (el.value && el.value !== String(v) && !['purchaseDate', 'warrantyMonths'].includes(el.name)) return; // kullanıcının yazdığını ezme
+          el.value = v; el.closest('.field')?.classList.add('auto'); filled.push(label);
+        };
+        set(fName, r.name, 'ürün adı');
+        set(fCat, r.category, 'kategori');
+        set(fStore, r.store, 'mağaza');
+        set(fDate, r.purchaseDate, 'tarih');
+        set(fMonths, r.warrantyMonths, 'garanti süresi');
+        set(fSerial, r.serial, 'seri no');
+        updateHint();
+        nameChips.innerHTML = '';
+        const alts = (r.nameCandidates || []).filter((c) => c !== fName.value);
+        nameChips.hidden = !alts.length;
+        alts.forEach((c) => nameChips.append(h('button', { type: 'button', class: 'chip', onclick: () => { fName.value = c; fName.closest('.field').classList.add('auto'); nameChips.hidden = true; } }, c)));
+        const noDate = !r.purchaseDate && !touched.has('purchaseDate');
+        if (noDate) fDate.closest('.field').classList.add('need');
+        if (filled.length) toast(`Okundu: ${filled.join(', ')}.${noDate ? ' Belgede tarih yok, teslim tarihini gir.' : ' Kaydetmeden önce kontrol et.'}`);
+        else toast('Belgeden bilgi çıkarılamadı. Belgeyi düz, net ve iyi ışıkta çekmeyi dene.', 'warn');
+      } catch (err) {
+        console.error(err);
+        toast('Okuma yapılamadı. İlk kullanımda internet gerekir; tekrar dene.', 'error');
+      }
+    });
+  }
+  ocrBtn.addEventListener('click', runOcr);
+  const refreshOcr = () => { ocrBtn.hidden = !ocrSupported() || !images().length; };
+
+  const onPick = async (e) => {
+    const before = images().length;
+    added.push(...(await pickToFiles(e)));
+    drawFiles();
+    // Yeni üründe ilk fotoğraf eklenince otomatik oku
+    if (!product && !ocrRan && before === 0 && images().length && !fName.value.trim() && ocrSupported()) runOcr();
+  };
   const picker = h('input', { type: 'file', accept: 'image/*,application/pdf', multiple: true, hidden: true, onchange: onPick });
   const camera = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onchange: onPick });
 
@@ -349,11 +407,13 @@ async function openForm(product = null, onSaved = null) {
     h('div', { class: 'doc-drop' },
       h('div', { class: 'doc-drop-head' }, h('b', {}, 'Fatura ve garanti belgesi'), h('small', {}, 'Fotoğraf veya PDF')),
       fileList,
+      ocrBtn,
       h('div', { class: 'grid2' },
         h('button', { type: 'button', class: 'btn primary soft', onclick: () => camera.click() }, h('span', { html: icon('camera') }), 'Fotoğraf çek'),
         h('button', { type: 'button', class: 'btn ghost', onclick: () => picker.click() }, h('span', { html: icon('image') }), 'Dosya seç'))),
     picker, camera,
     field('Ürün adı *', fName),
+    nameChips,
     h('div', { class: 'grid2' }, field('Kategori', fCat), field('Mağaza', fStore)),
     h('div', { class: 'grid2' }, field('Teslim / alış tarihi *', fDate), field('Garanti (ay) *', fMonths)),
     chips, expiryHint,
