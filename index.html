@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Garanti Kutusu</title>
+  <meta name="description" content="Faturalarını ve garanti belgelerini sakla, garanti bitmeden hatırlatılsın. Veriler yalnızca cihazında.">
+  <meta name="theme-color" content="#F4F6F7">
+  <meta name="color-scheme" content="light dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Garanti Kutusu">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/png/apple-touch-icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/app.css">
+  <script>try{var t=localStorage.getItem('gk-theme');if(t&&t!=='system')document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#17485A"/><g transform="translate(0 1)"><rect x="40" y="16" width="40" height="58" rx="4" fill="#fff"/><path d="M48 28H72M48 36H72M48 44H64" stroke="#A9C4CC" stroke-width="3" stroke-linecap="round"/><rect x="24" y="58" width="72" height="44" rx="8" fill="#7FD6B4"/><path d="M48 80l8 8 16-16" fill="none" stroke="#17485A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+      <div>
+        <h1>Garanti Kutusu</h1>
+        <div id="subtitle" class="subtitle"></div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="search-btn" class="icon-btn" type="button" aria-label="Ara" aria-expanded="false" aria-controls="searchbar">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+      </button>
+      <button id="menu-btn" class="icon-btn" type="button" aria-label="Menü">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="sticky-nav">
+    <div id="searchbar" class="searchbar" hidden>
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+      <input id="search" type="search" placeholder="Ürün, mağaza, seri no…" autocomplete="off" enterkeyhint="search" aria-label="Ürünlerde ara">
+      <button id="search-clear" class="icon-btn sm" type="button" aria-label="Aramayı temizle" hidden>
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="active" aria-selected="true">Aktif <span id="count-active" class="count">0</span></button>
+      <button class="tab" role="tab" data-tab="archive" aria-selected="false">Arşiv <span id="count-archive" class="count">0</span></button>
+    </nav>
+  </div>
+
+  <main id="list" class="list" aria-live="polite"></main>
+
+  <button id="fab" class="fab" type="button" aria-label="Ürün ekle">
+    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    <span>Ürün ekle</span>
+  </button>
+
+  <div id="sheet-root"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
